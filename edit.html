@@ -26,7 +26,8 @@
   .row .nm { flex: 1; }
   .row .tm { color: #9ca3af; font-size: 11px; }
   .row .st { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
-  .st.ok { background: #16a34a; } .st.no { background: #d1d5db; }
+  .st.ok { background: #16a34a; } .st.no { background: #d1d5db; } .st.rv { background: #f59e0b; }
+  .row .rv-tag { font-size: 10px; color: #b45309; background: #fef3c7; border-radius: 5px; padding: 1px 5px; }
   #status { padding: 7px 10px; font-size: 12px; color: #374151; border-top: 1px solid #e5e7eb; background: #f9fafb; }
   .legend { padding: 6px 10px; font-size: 11px; color: #6b7280; }
 </style>
@@ -43,7 +44,7 @@
         <button id="clickMode">지도클릭 지정</button>
         <button id="exportBtn" class="act">내보내기</button>
       </div>
-      <div class="legend">행 선택 → 지도에서 마커 끌어 보정 / 검색결과·지도클릭으로 지정</div>
+      <div class="legend">🟠 노란 핀/‘확인’ = 자동 추정(위치 확인 권장) · 🔵 파란 핀 = 확정 · 끌어 보정하면 자동 해제</div>
       <input id="search" type="search" placeholder="장소 검색 후 선택 정류장에 지정">
     </div>
     <div id="results"></div>
@@ -55,10 +56,12 @@
 
 <script src="routes.js"></script>
 <script src="coords.js"></script>
+<script src="stop_review.js"></script>
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=ac4908c32fc80026dd5ea1a9c5982527&libraries=services&autoload=false"></script>
 <script>
 const DATA = window.ROUTE_DATA || { routes: [] };
 const COORDS = window.STOP_COORDS || {};
+const REVIEW = new Set(window.STOP_REVIEW || []);
 const CENTER = [37.6446, 127.0736];
 let map, geocoder, places, markers = {}, selIdx = -1, curRoute = 0, clickOn = false;
 const statusEl = document.getElementById('status');
@@ -83,7 +86,7 @@ kakao.maps.load(() => {
     setCoord(s.n, e.latLng.getLat(), e.latLng.getLng());
   });
   renderList(); drawMarkers();
-  setStatus(`${DATA.routes.length}개 노선 · 좌표 ${Object.keys(COORDS).length}개 보유`);
+  setStatus(`${DATA.routes.length}개 노선 · 좌표 ${Object.keys(COORDS).length}개 · 확인권장 ${REVIEW.size}곳(노란색)`);
 });
 
 function uniqueStops(){
@@ -99,15 +102,17 @@ function renderList(){
     const row = document.createElement('div');
     row.className = 'row' + (i === selIdx ? ' sel' : '');
     const has = !!COORDS[s.n];
-    row.innerHTML = `<span class="n">${i+1}</span><span class="st ${has?'ok':'no'}"></span>
-      <span class="nm">${s.n}</span><span class="tm">${s.t}</span>`;
+    const rv = has && REVIEW.has(s.n);
+    row.innerHTML = `<span class="n">${i+1}</span><span class="st ${has?(rv?'rv':'ok'):'no'}"></span>
+      <span class="nm">${s.n}</span>${rv?'<span class="rv-tag">확인</span>':''}<span class="tm">${s.t}</span>`;
     row.onclick = () => { selIdx = i; renderList(); const co = COORDS[s.n]; if (co) map.panTo(new kakao.maps.LatLng(co[0], co[1])); };
     list.appendChild(row);
   });
 }
 
-function pinImg(n, on){
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="38"><path d="M15 0C7 0 1 6 1 14c0 10 14 24 14 24s14-14 14-24C29 6 23 0 15 0z" fill="${on?'#f59e0b':'#2563eb'}" stroke="#fff" stroke-width="2"/><text x="15" y="19" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="sans-serif">${n}</text></svg>`;
+function pinImg(n, on, review){
+  const fill = on ? '#111827' : (review ? '#f59e0b' : '#2563eb');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="38"><path d="M15 0C7 0 1 6 1 14c0 10 14 24 14 24s14-14 14-24C29 6 23 0 15 0z" fill="${fill}" stroke="#fff" stroke-width="2"/><text x="15" y="19" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="sans-serif">${n}</text></svg>`;
   return new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), new kakao.maps.Size(30, 38), { offset: new kakao.maps.Point(15, 38) });
 }
 
@@ -117,7 +122,7 @@ function drawMarkers(){
   DATA.routes[curRoute].stops.forEach((s, i) => {
     const co = COORDS[s.n]; if (!co) return;
     const pos = new kakao.maps.LatLng(co[0], co[1]); bounds.extend(pos);
-    const m = new kakao.maps.Marker({ position: pos, image: pinImg(i+1, false), draggable: true, title: s.n });
+    const m = new kakao.maps.Marker({ position: pos, image: pinImg(i+1, i === selIdx, REVIEW.has(s.n)), draggable: true, title: s.n });
     m.setMap(map);
     kakao.maps.event.addListener(m, 'dragend', () => { const p = m.getPosition(); setCoord(s.n, p.getLat(), p.getLng(), true); });
     kakao.maps.event.addListener(m, 'click', () => { selIdx = i; renderList(); });
@@ -128,6 +133,7 @@ function drawMarkers(){
 
 function setCoord(name, lat, lng, keepView){
   COORDS[name] = [+lat.toFixed(6), +lng.toFixed(6)];
+  REVIEW.delete(name);   // 직접 지정/보정하면 '확인' 표시 해제
   renderList();
   if (keepView) { drawMarkersKeep(); } else { drawMarkers(); }
   setStatus(`지정: ${name}`);
