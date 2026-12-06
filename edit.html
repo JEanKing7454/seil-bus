@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>노선 좌표 편집기 — 세일학원 차량</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, "Malgun Gothic", sans-serif; color: #1f2937; }
+  #wrap { display: flex; height: 100%; }
+  #side { width: 340px; flex: 0 0 340px; border-right: 1px solid #e5e7eb; display: flex; flex-direction: column; min-height: 0; }
+  #map { flex: 1; }
+  .hd { padding: 10px; border-bottom: 1px solid #e5e7eb; }
+  .hd h1 { font-size: 15px; margin: 0 0 8px; }
+  .hd select, .hd input { width: 100%; font-size: 14px; padding: 6px; margin-bottom: 6px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 5px; }
+  .btns button { font-size: 12px; padding: 6px 8px; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 7px; cursor: pointer; }
+  .btns button.act { background: #2563eb; color: #fff; border-color: #2563eb; }
+  #results { max-height: 150px; overflow: auto; border-bottom: 1px solid #e5e7eb; }
+  #results div { padding: 6px 10px; font-size: 12px; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+  #results div:hover { background: #eff6ff; }
+  #list { flex: 1; overflow: auto; min-height: 0; }
+  .row { display: flex; align-items: center; gap: 7px; padding: 7px 10px; font-size: 13px; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
+  .row.sel { background: #dbeafe; }
+  .row .n { width: 20px; text-align: right; color: #6b7280; font-size: 11px; }
+  .row .nm { flex: 1; }
+  .row .tm { color: #9ca3af; font-size: 11px; }
+  .row .st { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+  .st.ok { background: #16a34a; } .st.no { background: #d1d5db; }
+  #status { padding: 7px 10px; font-size: 12px; color: #374151; border-top: 1px solid #e5e7eb; background: #f9fafb; }
+  .legend { padding: 6px 10px; font-size: 11px; color: #6b7280; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="side">
+    <div class="hd">
+      <h1>🛠 노선 좌표 편집기</h1>
+      <select id="routeSel"></select>
+      <div class="btns">
+        <button id="geoOne">현재노선 자동변환</button>
+        <button id="geoAll">전체 자동변환</button>
+        <button id="clickMode">지도클릭 지정</button>
+        <button id="exportBtn" class="act">내보내기</button>
+      </div>
+      <div class="legend">행 선택 → 지도에서 마커 끌어 보정 / 검색결과·지도클릭으로 지정</div>
+      <input id="search" type="search" placeholder="장소 검색 후 선택 정류장에 지정">
+    </div>
+    <div id="results"></div>
+    <div id="list"></div>
+    <div id="status">준비됨</div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<script src="routes.js"></script>
+<script src="coords.js"></script>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=ac4908c32fc80026dd5ea1a9c5982527&libraries=services&autoload=false"></script>
+<script>
+const DATA = window.ROUTE_DATA || { routes: [] };
+const COORDS = window.STOP_COORDS || {};
+const CENTER = [37.6446, 127.0736];
+let map, geocoder, places, markers = {}, selIdx = -1, curRoute = 0, clickOn = false;
+const statusEl = document.getElementById('status');
+function setStatus(s){ statusEl.textContent = s; }
+
+const sel = document.getElementById('routeSel');
+DATA.routes.forEach((r, i) => {
+  const o = document.createElement('option');
+  o.value = i; o.textContent = `${r.vehicle} · ${r.direction} (${r.stops.length})`;
+  sel.appendChild(o);
+});
+sel.onchange = () => { curRoute = +sel.value; selIdx = -1; renderList(); drawMarkers(); };
+
+kakao.maps.load(() => {
+  map = new kakao.maps.Map(document.getElementById('map'), { center: new kakao.maps.LatLng(...CENTER), level: 6 });
+  map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+  geocoder = new kakao.maps.services.Geocoder();
+  places = new kakao.maps.services.Places();
+  kakao.maps.event.addListener(map, 'click', e => {
+    if (!clickOn || selIdx < 0) return;
+    const s = DATA.routes[curRoute].stops[selIdx];
+    setCoord(s.n, e.latLng.getLat(), e.latLng.getLng());
+  });
+  renderList(); drawMarkers();
+  setStatus(`${DATA.routes.length}개 노선 · 좌표 ${Object.keys(COORDS).length}개 보유`);
+});
+
+function uniqueStops(){
+  const seen = new Set(), arr = [];
+  DATA.routes.forEach(r => r.stops.forEach(s => { if (!seen.has(s.n)) { seen.add(s.n); arr.push(s.n); } }));
+  return arr;
+}
+
+function renderList(){
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  DATA.routes[curRoute].stops.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'row' + (i === selIdx ? ' sel' : '');
+    const has = !!COORDS[s.n];
+    row.innerHTML = `<span class="n">${i+1}</span><span class="st ${has?'ok':'no'}"></span>
+      <span class="nm">${s.n}</span><span class="tm">${s.t}</span>`;
+    row.onclick = () => { selIdx = i; renderList(); const co = COORDS[s.n]; if (co) map.panTo(new kakao.maps.LatLng(co[0], co[1])); };
+    list.appendChild(row);
+  });
+}
+
+function pinImg(n, on){
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="38"><path d="M15 0C7 0 1 6 1 14c0 10 14 24 14 24s14-14 14-24C29 6 23 0 15 0z" fill="${on?'#f59e0b':'#2563eb'}" stroke="#fff" stroke-width="2"/><text x="15" y="19" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="sans-serif">${n}</text></svg>`;
+  return new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), new kakao.maps.Size(30, 38), { offset: new kakao.maps.Point(15, 38) });
+}
+
+function drawMarkers(){
+  Object.values(markers).forEach(m => m.setMap(null)); markers = {};
+  const bounds = new kakao.maps.LatLngBounds();
+  DATA.routes[curRoute].stops.forEach((s, i) => {
+    const co = COORDS[s.n]; if (!co) return;
+    const pos = new kakao.maps.LatLng(co[0], co[1]); bounds.extend(pos);
+    const m = new kakao.maps.Marker({ position: pos, image: pinImg(i+1, false), draggable: true, title: s.n });
+    m.setMap(map);
+    kakao.maps.event.addListener(m, 'dragend', () => { const p = m.getPosition(); setCoord(s.n, p.getLat(), p.getLng(), true); });
+    kakao.maps.event.addListener(m, 'click', () => { selIdx = i; renderList(); });
+    markers[i] = m;
+  });
+  if (!bounds.isEmpty()) map.setBounds(bounds, 50, 30, 30, 30);
+}
+
+function setCoord(name, lat, lng, keepView){
+  COORDS[name] = [+lat.toFixed(6), +lng.toFixed(6)];
+  renderList();
+  if (keepView) { drawMarkersKeep(); } else { drawMarkers(); }
+  setStatus(`지정: ${name}`);
+}
+function drawMarkersKeep(){ const c = map.getCenter(), l = map.getLevel(); drawMarkers(); map.setCenter(c); map.setLevel(l); }
+
+// 이름 정리: 괄호·방향어 제거 변형들
+function variants(name){
+  const v = [name];
+  const noParen = name.replace(/\(.*?\)/g, '').trim();
+  if (noParen && noParen !== name) v.push(noParen);
+  const core = noParen.replace(/(건너편|맞은편|정문|후문|정류장|횡단보도|상가|입구|앞|뒤)\s*$/g, '').trim();
+  if (core && !v.includes(core)) v.push(core);
+  return v.filter(Boolean);
+}
+
+function geocodeOne(name){
+  return new Promise(resolve => {
+    if (COORDS[name]) return resolve('skip');
+    const vs = variants(name);
+    const opt = { location: new kakao.maps.LatLng(...CENTER), radius: 20000, size: 5 };
+    let vi = 0;
+    const tryNext = () => {
+      if (vi >= vs.length) {
+        // 주소검색 폴백
+        geocoder.addressSearch(name, (r, st) => {
+          if (st === kakao.maps.services.Status.OK && r[0]) { COORDS[name] = [+(+r[0].y).toFixed(6), +(+r[0].x).toFixed(6)]; resolve('addr'); }
+          else resolve('miss');
+        });
+        return;
+      }
+      places.keywordSearch(vs[vi++], (r, st) => {
+        if (st === kakao.maps.services.Status.OK && r[0]) { COORDS[name] = [+(+r[0].y).toFixed(6), +(+r[0].x).toFixed(6)]; resolve('kw'); }
+        else tryNext();
+      }, opt);
+    };
+    tryNext();
+  });
+}
+
+async function geocodeList(names){
+  let done = 0, miss = 0;
+  for (const n of names){
+    const res = await geocodeOne(n);
+    done++;
+    if (res === 'miss') miss++;
+    if (done % 5 === 0) setStatus(`변환 중… ${done}/${names.length} (실패 ${miss})`);
+    await new Promise(r => setTimeout(r, 120));
+  }
+  renderList(); drawMarkers();
+  setStatus(`변환 완료 ${done}곳 중 성공 ${done-miss}, 실패 ${miss}`);
+  return { done, miss };
+}
+window.geocodeAllStops = () => geocodeList(uniqueStops());
+
+document.getElementById('geoOne').onclick = () => geocodeList(DATA.routes[curRoute].stops.map(s => s.n));
+document.getElementById('geoAll').onclick = () => geocodeList(uniqueStops());
+document.getElementById('clickMode').onclick = e => { clickOn = !clickOn; e.target.classList.toggle('act', clickOn); setStatus(clickOn ? '지도클릭 지정 ON: 선택한 정류장 위치를 지도에서 클릭' : '지도클릭 지정 OFF'); };
+
+document.getElementById('search').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const q = e.target.value.trim(); if (!q) return;
+  places.keywordSearch(q, (r, st) => {
+    const box = document.getElementById('results'); box.innerHTML = '';
+    if (st !== kakao.maps.services.Status.OK) { box.innerHTML = '<div>결과 없음</div>'; return; }
+    r.slice(0, 8).forEach(p => {
+      const d = document.createElement('div');
+      d.innerHTML = `<b>${p.place_name}</b><br>${p.road_address_name || p.address_name || ''}`;
+      d.onclick = () => {
+        if (selIdx < 0) { setStatus('먼저 왼쪽에서 정류장을 선택하세요'); return; }
+        const s = DATA.routes[curRoute].stops[selIdx];
+        setCoord(s.n, +p.y, +p.x);
+      };
+      box.appendChild(d);
+    });
+  }, { location: new kakao.maps.LatLng(...CENTER), radius: 20000 });
+});
+
+function buildCoordsJS(){
+  const keys = Object.keys(COORDS).sort();
+  let s = '// 정류장 좌표 (정류장 이름 → [위도, 경도])\n// edit.html 에서 지정·보정\nwindow.STOP_COORDS = {\n';
+  s += keys.map(k => `  ${JSON.stringify(k)}: [${COORDS[k][0]}, ${COORDS[k][1]}]`).join(',\n');
+  s += '\n};\n';
+  return s;
+}
+window.exportCoordsJS = buildCoordsJS;
+document.getElementById('exportBtn').onclick = () => {
+  const txt = buildCoordsJS();
+  const blob = new Blob([txt], { type: 'text/javascript' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'coords.js'; a.click();
+  setStatus(`내보냄: 좌표 ${Object.keys(COORDS).length}개 (coords.js 다운로드)`);
+};
+</script>
+</body>
+</html>
