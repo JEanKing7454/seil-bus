@@ -200,7 +200,7 @@ window.geocodeAllStops = () => geocodeList(uniqueStops());
 
 document.getElementById('geoOne').onclick = () => geocodeList(DATA.routes[curRoute].stops.map(s => s.n));
 document.getElementById('geoAll').onclick = () => geocodeList(uniqueStops());
-document.getElementById('clickMode').onclick = e => { clickOn = !clickOn; e.target.classList.toggle('act', clickOn); setStatus(clickOn ? '지도클릭 지정 ON: 선택한 정류장 위치를 지도에서 클릭' : '지도클릭 지정 OFF'); };
+document.getElementById('clickMode').onclick = e => { clickOn = !clickOn; e.target.classList.toggle('act', clickOn); map.setCursor(clickOn ? 'crosshair' : ''); setStatus(clickOn ? '지도클릭 지정 ON: 선택한 정류장 위치를 지도에서 클릭 (커서 +)' : '지도클릭 지정 OFF'); };
 
 document.getElementById('search').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
