@@ -221,7 +221,9 @@ function drawRoute(i){
     line = new kakao.maps.Polyline({ path: linePath, strokeWeight: 5, strokeColor: c, strokeOpacity: 0.85, strokeStyle: 'solid' });
     line.setMap(map);
   }
-  if (!bounds.isEmpty()) map.setBounds(bounds, 60, 40, 40, 40);
+  if (!bounds.isEmpty()) {
+    requestAnimationFrame(() => { map.relayout(); map.setBounds(bounds, 60, 40, 40, 40); });
+  }
   const hint = document.getElementById('hint');
   if (missing > 0) { hint.style.display = ''; hint.textContent = `위치 미설정 정류장 ${missing}곳`; }
 }
