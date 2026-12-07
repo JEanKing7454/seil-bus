@@ -222,7 +222,11 @@ function drawRoute(i){
     line.setMap(map);
   }
   if (!bounds.isEmpty()) {
-    requestAnimationFrame(() => { map.relayout(); map.setBounds(bounds, 60, 40, 40, 40); });
+    requestAnimationFrame(() => {
+      map.relayout();
+      map.setBounds(bounds, 60, 40, 40, 40);
+      map.setLevel(Math.max(1, map.getLevel() - 1));
+    });
   }
   const hint = document.getElementById('hint');
   if (missing > 0) { hint.style.display = ''; hint.textContent = `위치 미설정 정류장 ${missing}곳`; }
