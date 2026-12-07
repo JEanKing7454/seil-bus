@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>세일학원 중계 차량 노선도 (미리보기)</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #1f2937; }
+  #app { position: relative; height: 100%; display: flex; flex-direction: column; }
+  header { background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.12); z-index: 20; }
+  .top { display: flex; align-items: center; gap: 8px; padding: 9px 12px 6px; }
+  .top h1 { font-size: 16px; margin: 0; font-weight: 800; letter-spacing: -.3px; }
+  .top .eff { font-size: 11px; color: #6b7280; margin-left: auto; white-space: nowrap; }
+  .top .info-btn { font-size: 12px; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 8px; padding: 4px 8px; cursor: pointer; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 12px 10px; -webkit-overflow-scrolling: touch; }
+  .chip { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; border: 1.5px solid #e5e7eb; background: #fff;
+          border-radius: 999px; padding: 6px 11px; font-size: 13px; cursor: pointer; white-space: nowrap; font-weight: 600; }
+  .chip .dot { width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; }
+  .chip.on { color: #fff; border-color: transparent; }
+  .chip .dir { font-weight: 500; opacity: .85; font-size: 12px; }
+  #driver { display: none; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px; border-top: 1px solid #f1f5f9; }
+  #driver.show { display: flex; }
+  #driver .veh { font-weight: 800; }
+  #driver a.call { margin-left: auto; background: #10b981; color: #fff; text-decoration: none; padding: 7px 13px; border-radius: 9px; font-weight: 700; font-size: 13px; }
+  #mapwrap { flex: 1; position: relative; min-height: 0; display: flex; flex-direction: column; }
+  #map { flex: 1; width: 100%; min-height: 0; }
+  /* 정류장 목록 패널 */
+  #list { flex: 0 0 38%; max-height: 38%; overflow-y: auto; background: #fff; border-top: 1px solid #e5e7eb;
+          -webkit-overflow-scrolling: touch; display: none; }
+  #list.show { display: block; }
+  .list-head { position: sticky; top: 0; background: #f9fafb; border-bottom: 1px solid #eef2f7; padding: 8px 12px;
+               font-size: 12px; font-weight: 700; color: #374151; display: flex; align-items: center; gap: 8px; z-index: 2; }
+  .list-head .toggle { margin-left: auto; font-size: 12px; color: #2563eb; cursor: pointer; font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
+  .row:active { background: #f3f4f6; }
+  .row.hl { background: #eff6ff; }
+  .row .badge { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: var(--c,#2563eb); color: #fff;
+                font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .row .badge.home { border-radius: 7px; background: #111827; }
+  .row .nm { flex: 1 1 auto; font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .row .tm { flex: 0 0 auto; font-size: 13px; font-weight: 800; color: #2563eb; font-variant-numeric: tabular-nums; }
+  #map.collapsed { }
+  .pin { width: 24px; height: 24px; border-radius: 50%; background: var(--c,#2563eb); color: #fff; border: 2px solid #fff;
+         box-shadow: 0 1px 4px rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; }
+  .pin.home { width: 30px; height: 30px; border-radius: 9px; background: #111827; font-size: 15px; }
+  .pin.act { outline: 3px solid rgba(37,99,235,.35); transform: scale(1.15); }
+  .iw { padding: 8px 11px; font-size: 13px; line-height: 1.5; min-width: 150px; }
+  .iw b { font-size: 14px; }
+  .iw .t { color: #2563eb; font-weight: 700; }
+  .hint { position: absolute; left: 50%; transform: translateX(-50%); top: 14px; background: rgba(17,24,39,.9); color: #fff;
+          padding: 9px 15px; border-radius: 999px; font-size: 13px; z-index: 15; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 50; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modal.show { display: flex; }
+  .modal .box { background: #fff; border-radius: 14px; max-width: 420px; width: 100%; padding: 18px 18px 14px; }
+  .modal h2 { margin: 0 0 10px; font-size: 16px; }
+  .modal p { font-size: 13px; line-height: 1.6; margin: 6px 0; color: #374151; }
+  .modal .close { margin-top: 12px; width: 100%; padding: 10px; border: 0; background: #111827; color: #fff; border-radius: 9px; font-size: 14px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="top">
+      <h1>🚌 세일학원 중계 차량 노선도</h1>
+      <button class="info-btn" id="infoBtn">주의사항</button>
+      <span class="eff" id="eff"></span>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="driver"></div>
+  </header>
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div class="hint" id="hint">자녀가 타는 호차를 선택하세요</div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="box">
+  <h2>차량 이용 안내</h2>
+  <div id="notices"></div>
+  <button class="close" id="closeBtn">닫기</button>
+</div></div>
+
+<script src="routes.js"></script>
+<script src="coords.js"></script>
+<script src="routes_path.js"></script>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=ac4908c32fc80026dd5ea1a9c5982527&libraries=services&autoload=false"></script>
+<script>
+const PALETTE = ['#e11d48','#2563eb','#16a34a','#f59e0b','#7c3aed','#0891b2','#db2777','#65a30d','#ea580c','#4f46e5','#0d9488','#b45309'];
+const DATA = window.ROUTE_DATA || { routes: [], notices: [] };
+const COORDS = window.STOP_COORDS || {};
+const CENTER = [37.6446, 127.0736];
+let map, info, current = null, overlays = [], line = null, entries = [];
+
+document.getElementById('eff').textContent = DATA.effective ? '시행 ' + DATA.effective : '';
+document.getElementById('notices').innerHTML = (DATA.notices || []).map(n => '<p>' + esc(n) + '</p>').join('');
+document.getElementById('infoBtn').onclick = () => document.getElementById('modal').classList.add('show');
+document.getElementById('closeBtn').onclick = () => document.getElementById('modal').classList.remove('show');
+document.getElementById('modal').onclick = e => { if (e.target.id === 'modal') e.target.classList.remove('show'); };
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function colorOf(i){ return PALETTE[i % PALETTE.length]; }
+function shortVeh(v){ return v.replace(/\(.*?\)/,''); }
+
+const chipsEl = document.getElementById('chips');
+DATA.routes.forEach((r, i) => {
+  const c = colorOf(i);
+  const el = document.createElement('button');
+  el.className = 'chip';
+  el.dataset.i = i;
+  el.innerHTML = `<span class="dot" style="background:${c}"></span>${esc(shortVeh(r.vehicle))} <span class="dir">${esc(r.direction)}</span>`;
+  el.onclick = () => select(i);
+  chipsEl.appendChild(el);
+});
+
+if (!window.kakao || !kakao.maps) {
+  document.getElementById('hint').textContent = '카카오맵을 불러오지 못했습니다. (앱키·도메인 등록 확인)';
+} else kakao.maps.load(init);
+
+function init(){
+  map = new kakao.maps.Map(document.getElementById('map'), { center: new kakao.maps.LatLng(...CENTER), level: 6 });
+  map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+  info = new kakao.maps.InfoWindow({ removable: true });
+  const h = location.hash.replace('#','');
+  const idx = DATA.routes.findIndex(r => r.id === h);
+  if (idx >= 0) select(idx);
+}
+
+function clearMap(){
+  overlays.forEach(o => o.setMap(null)); overlays = [];
+  if (line) { line.setMap(null); line = null; }
+  if (info) info.close();
+  entries = [];
+}
+
+function openStop(k){
+  const e = entries[k]; if (!e) return;
+  info.setContent(`<div class="iw"><b>${e.isHome ? '🏫 중계세일학원' : '#' + e.num + ' ' + esc(e.name)}</b><br><span class="t">탑승 ${esc(e.time)}</span></div>`);
+  info.setPosition(e.pos); info.open(map);
+  map.panTo(e.pos);
+  entries.forEach((x,j) => { x.pinEl.classList.toggle('act', j===k); if (x.rowEl) x.rowEl.classList.toggle('hl', j===k); });
+  if (e.rowEl) e.rowEl.scrollIntoView({ block:'nearest' });
+}
+
+function select(i){
+  current = i;
+  const r = DATA.routes[i];
+  const c = colorOf(i);
+  [...chipsEl.children].forEach((el, j) => {
+    el.classList.toggle('on', j === i);
+    el.style.background = j === i ? c : '#fff';
+  });
+  const d = document.getElementById('driver');
+  d.className = 'show';
+  d.innerHTML = `<span class="veh" style="color:${c}">${esc(r.vehicle)}</span>
+    <span>${esc(r.direction)} · ${esc(r.driver)} 기사님</span>
+    <a class="call" href="tel:${esc(r.phone)}">☎ ${esc(r.phone)}</a>`;
+  document.getElementById('hint').style.display = 'none';
+  drawRoute(i);
+  location.hash = r.id;
+}
+
+function drawRoute(i){
+  clearMap();
+  const r = DATA.routes[i];
+  const c = colorOf(i);
+  const path = [], bounds = new kakao.maps.LatLngBounds();
+  let missing = 0;
+  r.stops.forEach((s, idx) => {
+    const co = COORDS[s.n];
+    if (!co) { missing++; return; }
+    const pos = new kakao.maps.LatLng(co[0], co[1]);
+    path.push(pos); bounds.extend(pos);
+    const isHome = s.n === '학원';
+    const num = isHome ? '학원' : (idx + 1);
+    const div = document.createElement('div');
+    div.className = 'pin' + (isHome ? ' home' : '');
+    div.style.setProperty('--c', c);
+    div.textContent = isHome ? '🏫' : num;
+    const ov = new kakao.maps.CustomOverlay({ position: pos, content: div, yAnchor: 1, zIndex: isHome ? 100 : 10 });
+    ov.setMap(map);
+    overlays.push(ov);
+    const k = entries.length;
+    entries.push({ name: s.n, time: s.t, num, isHome, pos, pinEl: div, rowEl: null });
+    div.onclick = () => openStop(k);
+  });
+
+  // 목록 패널 구성
+  const listEl = document.getElementById('list');
+  listEl.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'list-head';
+  head.innerHTML = `<span>정류장 ${entries.length}곳 · 탑승 순서</span><span class="toggle" id="lt">접기</span>`;
+  listEl.appendChild(head);
+  entries.forEach((e, k) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.style.setProperty('--c', c);
+    row.innerHTML = `<span class="badge${e.isHome?' home':''}">${e.isHome?'🏫':e.num}</span>
+      <span class="nm">${esc(e.name)}</span><span class="tm">${esc(e.time||'')}</span>`;
+    row.onclick = () => openStop(k);
+    e.rowEl = row;
+    listEl.appendChild(row);
+  });
+  listEl.classList.add('show');
+  document.getElementById('lt').onclick = () => {
+    const rows = listEl.querySelectorAll('.row');
+    const hidden = rows[0] && rows[0].style.display === 'none';
+    rows.forEach(x => x.style.display = hidden ? '' : 'none');
+    document.getElementById('lt').textContent = hidden ? '접기' : '펼치기';
+  };
+
+  const road = (window.ROUTE_PATHS && window.ROUTE_PATHS[r.id]) || null;
+  const linePath = road ? road.map(p => new kakao.maps.LatLng(p[0], p[1])) : path;
+  if (linePath.length > 1) {
+    line = new kakao.maps.Polyline({ path: linePath, strokeWeight: 5, strokeColor: c, strokeOpacity: 0.85, strokeStyle: 'solid' });
+    line.setMap(map);
+  }
+  if (!bounds.isEmpty()) map.setBounds(bounds, 60, 40, 40, 40);
+  const hint = document.getElementById('hint');
+  if (missing > 0) { hint.style.display = ''; hint.textContent = `위치 미설정 정류장 ${missing}곳`; }
+}
+</script>
+</body>
+</html>
