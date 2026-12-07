@@ -42,6 +42,7 @@
         <button id="geoOne">현재노선 자동변환</button>
         <button id="geoAll">전체 자동변환</button>
         <button id="clickMode">지도클릭 지정</button>
+        <button id="satBtn">위성</button>
         <button id="exportBtn" class="act">내보내기</button>
       </div>
       <div class="legend">🟠 노란 핀/‘확인’ = 자동 추정(위치 확인 권장) · 🔵 파란 핀 = 확정 · 끌어 보정하면 자동 해제</div>
@@ -78,6 +79,14 @@ sel.onchange = () => { curRoute = +sel.value; selIdx = -1; renderList(); drawMar
 kakao.maps.load(() => {
   map = new kakao.maps.Map(document.getElementById('map'), { center: new kakao.maps.LatLng(...CENTER), level: 6 });
   map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+  const satBtn = document.getElementById('satBtn');
+  let satOn = false;
+  satBtn.onclick = () => {
+    satOn = !satOn;
+    map.setMapTypeId(satOn ? kakao.maps.MapTypeId.HYBRID : kakao.maps.MapTypeId.ROADMAP);
+    satBtn.classList.toggle('act', satOn);
+    satBtn.textContent = satOn ? '일반' : '위성';
+  };
   geocoder = new kakao.maps.services.Geocoder();
   places = new kakao.maps.services.Places();
   kakao.maps.event.addListener(map, 'click', e => {
