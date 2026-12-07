@@ -34,7 +34,7 @@
   .list-head .toggle { margin-left: auto; font-size: 12px; color: #2563eb; cursor: pointer; font-weight: 600; }
   .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
   .row:active { background: #f3f4f6; }
-  .row.hl { background: #eff6ff; }
+  .row.hl { background: #fffbeb; box-shadow: inset 4px 0 0 var(--c,#f59e0b); }
   .row .badge { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: var(--c,#2563eb); color: #fff;
                 font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
   .row .badge.home { border-radius: 7px; background: #111827; }
@@ -44,7 +44,7 @@
   .pin { width: 24px; height: 24px; border-radius: 50%; background: var(--c,#2563eb); color: #fff; border: 2px solid #fff;
          box-shadow: 0 1px 4px rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; }
   .pin.home { width: 30px; height: 30px; border-radius: 9px; background: #111827; font-size: 15px; }
-  .pin.act { outline: 3px solid rgba(37,99,235,.35); transform: scale(1.15); }
+  .pin.act { transform: scale(1.4); box-shadow: 0 0 0 3px #fff, 0 0 0 7px #ffd400, 0 3px 11px rgba(0,0,0,.55); }
   .iw { padding: 8px 11px; font-size: 13px; line-height: 1.5; min-width: 150px; }
   .iw b { font-size: 14px; }
   .iw .t { color: #2563eb; font-weight: 700; }
@@ -138,7 +138,11 @@ function openStop(k){
   const e = entries[k]; if (!e) return;
   // 팝업 없이: 지도 이동 + 핀/목록 줄 강조 (이름·시간은 아래 목록에서 확인)
   map.panTo(e.pos);
-  entries.forEach((x,j) => { x.pinEl.classList.toggle('act', j===k); if (x.rowEl) x.rowEl.classList.toggle('hl', j===k); });
+  entries.forEach((x,j) => {
+    x.pinEl.classList.toggle('act', j===k);
+    if (x.ov) x.ov.setZIndex(j===k ? 999 : x.baseZ);
+    if (x.rowEl) x.rowEl.classList.toggle('hl', j===k);
+  });
   if (e.rowEl) e.rowEl.scrollIntoView({ block:'nearest' });
 }
 
@@ -181,7 +185,7 @@ function drawRoute(i){
     ov.setMap(map);
     overlays.push(ov);
     const k = entries.length;
-    entries.push({ name: s.n, time: s.t, num, isHome, pos, pinEl: div, rowEl: null });
+    entries.push({ name: s.n, time: s.t, num, isHome, pos, pinEl: div, rowEl: null, ov, baseZ: isHome ? 100 : 10 });
     div.onclick = () => openStop(k);
   });
 
