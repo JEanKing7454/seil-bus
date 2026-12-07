@@ -92,7 +92,7 @@ kakao.maps.load(() => {
   kakao.maps.event.addListener(map, 'click', e => {
     if (!clickOn || selIdx < 0) return;
     const s = DATA.routes[curRoute].stops[selIdx];
-    setCoord(s.n, e.latLng.getLat(), e.latLng.getLng());
+    setCoord(s.n, e.latLng.getLat(), e.latLng.getLng(), true);
   });
   renderList(); drawMarkers();
   setStatus(`${DATA.routes.length}개 노선 · 좌표 ${Object.keys(COORDS).length}개 · 확인권장 ${REVIEW.size}곳(노란색)`);
