@@ -136,8 +136,7 @@ function clearMap(){
 
 function openStop(k){
   const e = entries[k]; if (!e) return;
-  info.setContent(`<div class="iw"><b>${e.isHome ? '🏫 중계세일학원' : '#' + e.num + ' ' + esc(e.name)}</b><br><span class="t">탑승 ${esc(e.time)}</span></div>`);
-  info.setPosition(e.pos); info.open(map);
+  // 팝업 없이: 지도 이동 + 핀/목록 줄 강조 (이름·시간은 아래 목록에서 확인)
   map.panTo(e.pos);
   entries.forEach((x,j) => { x.pinEl.classList.toggle('act', j===k); if (x.rowEl) x.rowEl.classList.toggle('hl', j===k); });
   if (e.rowEl) e.rowEl.scrollIntoView({ block:'nearest' });
