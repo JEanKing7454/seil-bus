@@ -38,7 +38,8 @@
   .list-head { position: sticky; top: 0; background: #f9fafb; border-bottom: 1px solid #eef2f7; padding: 8px 12px;
                font-size: 12px; font-weight: 700; color: #374151; display: flex; align-items: center; gap: 8px; z-index: 2; }
   .list-head .toggle { margin-left: auto; font-size: 12px; color: #2563eb; cursor: pointer; font-weight: 600; }
-  .rowgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .rowgrid { display: grid; grid-template-columns: 1fr 1fr; }
+  @media (min-width: 560px) { .rowgrid { grid-template-columns: 1fr 1fr 1fr; } }
   .row { display: flex; align-items: center; gap: 7px; padding: 5px 10px; border-bottom: 1px solid #f3f4f6; border-right: 1px solid #f3f4f6; cursor: pointer; min-width: 0; }
   .row:active { background: #f3f4f6; }
   .row.hl { background: #fffbeb; box-shadow: inset 4px 0 0 var(--c,#f59e0b); }
