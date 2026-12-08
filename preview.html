@@ -79,7 +79,8 @@
   .rbody { padding: 2px 13px 13px; font-size: 14px; line-height: 2; color: #6b7280; }
   .rbody .st { white-space: nowrap; }
   .rbody .st .t { color: #9ca3af; font-size: 11px; margin-left: 2px; }
-  .rbody .sep { color: #cbd5e1; margin: 0 3px; }
+  .rbody .sep { color: #cbd5e1; margin: 0 1px; }
+  .rbody { overflow-wrap: anywhere; }
   .rbody .last { color: #1f2937; font-weight: 700; }
   .rbody mark { background: #fff3bf; color: #1f2937; border-radius: 3px; padding: 0 1px; }
   .all-empty { text-align: center; color: #9ca3af; padding: 30px 10px; font-size: 14px; }
@@ -216,7 +217,7 @@ function renderAll(){
     const body = r.stops.map((s, k) => {
       const last = k === r.stops.length - 1;
       return `<span class="st${last?' last':''}">${hiText(s.n, vars)}<span class="t">${esc(s.t||'')}</span></span>`;
-    }).join('<span class="sep">›</span>');
+    }).join(' <span class="sep">›</span> ');
     return `<div class="rcard${collapsed?' cl':''}" style="border-left-color:${c}">
       <div class="rhd">
         <span class="rdot" style="background:${c}"></span>
