@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>세일학원 중계 차량 노선도 (미리보기)</title>
+<title>세일학원 중계 차량 노선도</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; font-family: -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #1f2937; }
@@ -13,6 +13,10 @@
   .top h1 { font-size: 16px; margin: 0; font-weight: 800; letter-spacing: -.3px; }
   .top .eff { font-size: 11px; color: #6b7280; margin-left: auto; white-space: nowrap; }
   .top .info-btn { font-size: 12px; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 8px; padding: 4px 8px; cursor: pointer; }
+  .tabbar { display: flex; gap: 6px; padding: 2px 12px 9px; }
+  .tabbar .tab { flex: 1; text-align: center; padding: 9px; border: 1px solid #e5e7eb; background: #fff; border-radius: 10px;
+                 color: #6b7280; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .tabbar .tab.on { border: 2px solid #2563eb; color: #2563eb; }
   .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 2px 12px 10px; }
   .chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1.5px solid #e5e7eb; background: #fff;
           border-radius: 12px; padding: 7px 5px; font-size: 13px; cursor: pointer; font-weight: 600; text-align: center; }
@@ -24,9 +28,10 @@
   #driver.show { display: flex; }
   #driver .veh { font-weight: 800; }
   #driver a.call { margin-left: auto; background: #10b981; color: #fff; text-decoration: none; padding: 7px 13px; border-radius: 9px; font-weight: 700; font-size: 13px; }
+  #mapview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #mapview.hide { display: none; }
   #mapwrap { flex: 1; position: relative; min-height: 0; display: flex; flex-direction: column; }
   #map { flex: 1; width: 100%; min-height: 0; }
-  /* 정류장 목록 패널 */
   #list { flex: 0 0 38%; max-height: 38%; overflow-y: auto; background: #fff; border-top: 1px solid #e5e7eb;
           -webkit-overflow-scrolling: touch; display: none; }
   #list.show { display: block; }
@@ -41,16 +46,44 @@
   .row .badge.home { border-radius: 7px; background: #111827; }
   .row .nm { flex: 1 1 auto; font-size: 13px; font-weight: 600; line-height: 1.3; }
   .row .tm { flex: 0 0 auto; font-size: 13px; font-weight: 800; color: #2563eb; font-variant-numeric: tabular-nums; }
-  #map.collapsed { }
   .pin { width: 24px; height: 24px; border-radius: 50%; background: var(--c,#2563eb); color: #fff; border: 2px solid #fff;
          box-shadow: 0 1px 4px rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; }
   .pin.home { width: 30px; height: 30px; border-radius: 9px; background: #111827; font-size: 15px; }
   .pin.act { transform: scale(1.4); box-shadow: 0 0 0 0.5px #fff, 0 0 0 4.5px #ffd400, 0 3px 11px rgba(0,0,0,.55); }
-  .iw { padding: 8px 11px; font-size: 13px; line-height: 1.5; min-width: 150px; }
-  .iw b { font-size: 14px; }
-  .iw .t { color: #2563eb; font-weight: 700; }
   .hint { position: absolute; left: 50%; transform: translateX(-50%); top: 14px; background: rgba(17,24,39,.9); color: #fff;
           padding: 9px 15px; border-radius: 999px; font-size: 13px; z-index: 15; }
+  /* 전체노선 뷰 */
+  #allview { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #f7f7f8; }
+  #allview.hide { display: none; }
+  .all-top { padding: 10px 12px 4px; background: #f7f7f8; }
+  .search { display: flex; align-items: center; gap: 8px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; background: #fff; }
+  .search input { border: 0; outline: 0; flex: 1; font-size: 15px; background: transparent; font-family: inherit; min-width: 0; }
+  .search .ic { color: #9ca3af; }
+  .search .clr { color: #9ca3af; cursor: pointer; display: none; font-size: 18px; line-height: 1; }
+  .all-bar { display: flex; align-items: center; gap: 8px; margin: 8px 2px 8px; }
+  .all-bar .cnt { font-size: 12px; color: #6b7280; }
+  .all-bar .tgl { margin-left: auto; font-size: 13px; color: #2563eb; background: none; border: 0; cursor: pointer; font-family: inherit; }
+  .dirchips { display: flex; gap: 6px; overflow-x: auto; padding: 0 12px 8px; -webkit-overflow-scrolling: touch; }
+  .dchip { flex: 0 0 auto; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #6b7280; cursor: pointer; white-space: nowrap; }
+  .dchip.on { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .routes { flex: 1; overflow-y: auto; padding: 2px 12px 30px; -webkit-overflow-scrolling: touch; }
+  .rcard { background: #fff; border: 1px solid #e5e7eb; border-left-width: 5px; border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+  .rcard .rhd { display: flex; align-items: center; gap: 8px; padding: 11px 13px; cursor: pointer; }
+  .rcard .rdot { width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; }
+  .rcard .rveh { font-weight: 800; font-size: 16px; }
+  .rcard .rbadge { font-size: 12px; padding: 2px 9px; border-radius: 7px; background: #f1f5f9; color: #475569; font-weight: 600; }
+  .rcard .rdrv { margin-left: auto; font-size: 11px; color: #9ca3af; text-align: right; white-space: nowrap; line-height: 1.3; }
+  .rcard .rchev { color: #9ca3af; font-size: 18px; transition: transform .2s; margin-left: 4px; }
+  .rcard.cl .rchev { transform: rotate(-90deg); }
+  .rcard.cl .rbody { display: none; }
+  .rbody { padding: 2px 13px 13px; font-size: 14px; line-height: 2; color: #6b7280; }
+  .rbody .st { white-space: nowrap; }
+  .rbody .st .t { color: #9ca3af; font-size: 11px; margin-left: 2px; }
+  .rbody .sep { color: #cbd5e1; margin: 0 3px; }
+  .rbody .last { color: #1f2937; font-weight: 700; }
+  .rbody mark { background: #fff3bf; color: #1f2937; border-radius: 3px; padding: 0 1px; }
+  .all-empty { text-align: center; color: #9ca3af; padding: 30px 10px; font-size: 14px; }
+  .all-empty.hide { display: none; }
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 50; display: none; align-items: center; justify-content: center; padding: 20px; }
   .modal.show { display: flex; }
   .modal .box { background: #fff; border-radius: 14px; max-width: 420px; width: 100%; padding: 18px 18px 14px; }
@@ -67,13 +100,37 @@
       <button class="info-btn" id="infoBtn">주의사항</button>
       <span class="eff" id="eff"></span>
     </div>
+    <div class="tabbar">
+      <button class="tab on" data-tab="map">🗺️ 지도</button>
+      <button class="tab" data-tab="all">📋 전체노선</button>
+    </div>
+  </header>
+
+  <div id="mapview">
     <div class="chips" id="chips"></div>
     <div id="driver"></div>
-  </header>
-  <div id="mapwrap">
-    <div id="map"></div>
-    <div class="hint" id="hint">자녀가 타는 호차를 선택하세요</div>
-    <div id="list"></div>
+    <div id="mapwrap">
+      <div id="map"></div>
+      <div class="hint" id="hint">자녀가 타는 호차를 선택하세요</div>
+      <div id="list"></div>
+    </div>
+  </div>
+
+  <div id="allview" class="hide">
+    <div class="all-top">
+      <div class="search">
+        <span class="ic">🔍</span>
+        <input id="q" type="text" placeholder="정류장·동네 검색 (예: 공릉동)" autocomplete="off">
+        <span class="clr" id="clr">✕</span>
+      </div>
+      <div class="all-bar">
+        <span class="cnt" id="cnt"></span>
+        <button class="tgl" id="tgl">모두 접기</button>
+      </div>
+    </div>
+    <div class="dirchips" id="dirchips"></div>
+    <div class="routes" id="allroutes"></div>
+    <div class="all-empty hide" id="allempty">검색 결과가 없습니다. 동네 칩이나 다른 이름으로 찾아보세요.</div>
   </div>
 </div>
 
@@ -115,6 +172,72 @@ DATA.routes.forEach((r, i) => {
   chipsEl.appendChild(el);
 });
 
+/* ===== 탭 전환 ===== */
+document.querySelectorAll('.tabbar .tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tabbar .tab').forEach(x => x.classList.remove('on'));
+  t.classList.add('on');
+  const isMap = t.dataset.tab === 'map';
+  document.getElementById('mapview').classList.toggle('hide', !isMap);
+  document.getElementById('allview').classList.toggle('hide', isMap);
+  if (isMap && map) setTimeout(() => map.relayout(), 0);
+});
+
+/* ===== 전체노선 ===== */
+function variants(term){ const t=term.trim().toLowerCase(); if(!t) return []; const v=[t]; const st=t.replace(/(동|역|사거리|삼거리|오거리|주민센터|방면)$/,''); if(st && st!==t && st.length>=1) v.push(st); return v; }
+function stopMatch(name,vars){ const n=name.toLowerCase(); return vars.some(v=>n.includes(v)); }
+function hiText(s,vars){ if(!vars||!vars.length) return esc(s); const low=s.toLowerCase(); let best=-1,bl=0; for(const v of vars){ const i=low.indexOf(v); if(i>=0 && (best<0 || i<best)){best=i;bl=v.length;} } if(best<0) return esc(s); return esc(s.slice(0,best))+'<mark>'+esc(s.slice(best,best+bl))+'</mark>'+esc(s.slice(best+bl)); }
+
+let dirFilter = '전체', allCollapsed = false;
+const q = document.getElementById('q');
+const clr = document.getElementById('clr');
+const cnt = document.getElementById('cnt');
+const tglBtn = document.getElementById('tgl');
+const allroutes = document.getElementById('allroutes');
+const allempty = document.getElementById('allempty');
+const dirchipsEl = document.getElementById('dirchips');
+
+function buildDirChips(){
+  const dirs = ['전체', ...DATA.routes.map(r => r.direction)];
+  dirchipsEl.innerHTML = dirs.map(d => `<span class="dchip${d===dirFilter?' on':''}" data-d="${esc(d)}">${d==='전체'?'전체':esc(d.replace('방면',''))}</span>`).join('');
+  dirchipsEl.querySelectorAll('.dchip').forEach(c => c.onclick = () => { dirFilter = c.dataset.d; buildDirChips(); renderAll(); });
+}
+function renderAll(){
+  const term = q.value.trim();
+  const vars = variants(term);
+  clr.style.display = term ? 'block' : 'none';
+  let shown = 0;
+  allroutes.innerHTML = DATA.routes.map((r, i) => {
+    if (dirFilter !== '전체' && r.direction !== dirFilter) return '';
+    const match = !vars.length || r.stops.some(s => stopMatch(s.n, vars)) || stopMatch(r.direction, vars);
+    if (!match) return '';
+    shown++;
+    const c = colorOf(i);
+    const collapsed = allCollapsed && !term;
+    const body = r.stops.map((s, k) => {
+      const last = k === r.stops.length - 1;
+      return `<span class="st${last?' last':''}">${hiText(s.n, vars)}<span class="t">${esc(s.t||'')}</span></span>`;
+    }).join('<span class="sep">›</span>');
+    return `<div class="rcard${collapsed?' cl':''}" style="border-left-color:${c}">
+      <div class="rhd">
+        <span class="rdot" style="background:${c}"></span>
+        <span class="rveh">${esc(r.id)}호차</span>
+        <span class="rbadge">${esc(r.direction)}</span>
+        <span class="rdrv">${esc(r.driver)} 기사님<br>${esc(r.phone)}</span>
+        <span class="rchev">▾</span>
+      </div>
+      <div class="rbody">${body}</div>
+    </div>`;
+  }).join('');
+  allroutes.querySelectorAll('.rhd').forEach(h => h.onclick = () => h.parentElement.classList.toggle('cl'));
+  cnt.textContent = term ? `‘${term}’ 포함 ${shown}개 노선` : (dirFilter === '전체' ? `전체 ${shown}개 노선` : `${dirFilter} ${shown}개 노선`);
+  allempty.classList.toggle('hide', shown > 0);
+}
+q.addEventListener('input', renderAll);
+clr.onclick = () => { q.value=''; renderAll(); q.focus(); };
+tglBtn.onclick = () => { allCollapsed = !allCollapsed; tglBtn.textContent = allCollapsed ? '모두 펼치기' : '모두 접기'; renderAll(); };
+buildDirChips(); renderAll();
+
+/* ===== 지도 ===== */
 if (!window.kakao || !kakao.maps) {
   document.getElementById('hint').textContent = '카카오맵을 불러오지 못했습니다. (앱키·도메인 등록 확인)';
 } else kakao.maps.load(init);
@@ -137,7 +260,6 @@ function clearMap(){
 
 function openStop(k){
   const e = entries[k]; if (!e) return;
-  // 팝업 없이: 지도 이동 + 핀/목록 줄 강조 (이름·시간은 아래 목록에서 확인)
   map.panTo(e.pos);
   entries.forEach((x,j) => {
     x.pinEl.classList.toggle('act', j===k);
@@ -190,7 +312,6 @@ function drawRoute(i){
     div.onclick = () => openStop(k);
   });
 
-  // 목록 패널 구성
   const listEl = document.getElementById('list');
   listEl.innerHTML = '';
   const head = document.createElement('div');
